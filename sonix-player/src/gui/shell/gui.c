@@ -9,6 +9,7 @@
 #include <string.h>
 
 #include "src/gui/library/browser.h"
+#include "src/gui/nowplaying/carmode.h"
 #include "src/gui/nowplaying/coverflow.h"
 #include "src/gui/settings/ccsettings.h"
 #include "src/gui/nowplaying/chapters.h"
@@ -567,6 +568,7 @@ static void volume_async_cb(void *user_data) {
 	int percent = (int)(intptr_t)user_data;
 	volume_overlay_show(percent);
 	topbar_refresh_volume(percent);
+	carmode_refresh_volume(percent);
 }
 
 // From the AVRCP reader thread and from btvolume when the headphones move the
@@ -703,6 +705,7 @@ void gui_init(gui_config_t *cfg) {
 	streaming_init(cfg);
 
 	player_init(cfg);
+	carmode_init(cfg);
 
 	browser_init(cfg);
 

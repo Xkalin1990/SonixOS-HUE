@@ -12,6 +12,7 @@
 #include "src/gui/settings/musicsettings.h"
 #include "src/gui/audio/peqpage.h"
 #include "src/gui/library/audiobooks.h"
+#include "src/gui/nowplaying/carmode.h"
 #include "src/gui/nowplaying/player.h"
 #include "src/gui/shell/scrolltext.h"
 #include "src/gui/streaming/podcastpage.h"
@@ -98,6 +99,7 @@ static lv_obj_t *sleep_audiobook_btn;
 static lv_obj_t *sleep_podcast_btn;
 static lv_obj_t *wifi_transfer_btn;
 static lv_obj_t *gapless_btn;
+static lv_obj_t *car_mode_btn;
 
 // ---------------------------------------------------------------------------
 // Which buttons the panel carries, and where
@@ -132,6 +134,7 @@ static const char *const button_key[QP_BTN_COUNT] = {
 	[QP_BTN_SLEEP_PODCAST] = "sleep_podcast",
 	[QP_BTN_WIFI_TRANSFER] = "wifi_transfer",
 	[QP_BTN_GAPLESS] = "gapless",
+	[QP_BTN_CAR_MODE] = "car_mode",
 };
 
 static const char *const button_tag[QP_BTN_COUNT] = {
@@ -151,6 +154,7 @@ static const char *const button_tag[QP_BTN_COUNT] = {
 	[QP_BTN_SLEEP_PODCAST] = "quickpanel_sleep_podcast",
 	[QP_BTN_WIFI_TRANSFER] = "wifitransfer_title",
 	[QP_BTN_GAPLESS] = "musicsettings_gapless_playback",
+	[QP_BTN_CAR_MODE] = "Car Mode",
 };
 
 static uint8_t slots[QP_SLOT_COUNT];  // the grid, QP_BTN_NONE where it is empty
@@ -478,7 +482,10 @@ static bool raised_topbar;
 // the bar would be hidden on that page a fifth of a second after it appeared,
 // taking the pull-down handle with it.
 static void restore_topbar(void) {
-	if (raised_topbar) {
+	if (carmode_is_open()) {
+		raised_topbar = false;
+		topbar_set_hidden(true);
+	} else if (raised_topbar) {
 		raised_topbar = false;
 		if (player_sheet_is_open()) {
 			topbar_set_hidden(true);
@@ -1058,6 +1065,13 @@ static void order_load(void) {
 					 i == QP_BTN_SLEEP_PODCAST || i == QP_BTN_WIFI_TRANSFER || i == QP_BTN_GAPLESS;
 		if ((saved_version < 2 && i == QP_BTN_FADE) || waits) {
 			hidden[hidden_n++] = (uint8_t)i;
+		} else if (i == QP_BTN_CAR_MODE && line_n >= QP_SLOT_VISIBLE) {
+			// Place Car Mode in the visible top 8 slots by default so it is
+			// immediately toggleable from the pull-down menu without stretching.
+			memmove(&line[QP_SLOT_VISIBLE], &line[QP_SLOT_VISIBLE - 1],
+					(size_t)(line_n - (QP_SLOT_VISIBLE - 1)));
+			line[QP_SLOT_VISIBLE - 1] = (uint8_t)i;
+			line_n++;
 		} else {
 			line[line_n++] = (uint8_t)i;
 		}
@@ -1106,7 +1120,7 @@ static void order_load(void) {
 
 // Writes `count` names from `items` under `key`, "-" for an empty place.
 static void write_list(const char *key, const uint8_t *items, int count) {
-	char text[QP_LIST_SPLIT * 20];
+	char text[256];
 	size_t used = 0;
 
 	text[0] = '\0';
@@ -1174,6 +1188,8 @@ static lv_obj_t *button_widget(quickpanel_button_t which) {
 		return wifi_transfer_btn;
 	case QP_BTN_GAPLESS:
 		return gapless_btn;
+	case QP_BTN_CAR_MODE:
+		return car_mode_btn;
 	default:
 		return NULL;
 	}
@@ -1388,6 +1404,8 @@ const lv_image_dsc_t *quickpanel_button_icon(quickpanel_button_t button) {
 		return &icon_wifi_transfer_quick;
 	case QP_BTN_GAPLESS:
 		return &icon_gapless_on_quick;
+	case QP_BTN_CAR_MODE:
+		return &icon_now_playing;
 	default:
 		return &icon_wifi;
 	}
@@ -1507,6 +1525,7 @@ static void refresh_audio_buttons(void) {
 		}
 	}
 	circle_button_set_on(gapless_btn, gapless);
+	circle_button_set_on(car_mode_btn, carmode_is_open());
 }
 
 // After a button has switched something: the circles repaint, and the page
@@ -1880,6 +1899,21 @@ static void gain_clicked_cb(lv_event_t *e) {
 	toggled();
 }
 
+static void car_mode_clicked_cb(lv_event_t *e) {
+	(void)e;
+	if (long_press_consumed) {
+		long_press_consumed = false;
+		return;
+	}
+	bool open = carmode_is_open();
+	quickpanel_close();
+	if (open) {
+		carmode_close();
+	} else {
+		carmode_open();
+	}
+}
+
 static void open_page(lv_obj_t *screen) {
 	long_press_consumed = true;
 	quickpanel_close();
@@ -2143,6 +2177,9 @@ void quickpanel_init(gui_config_t *cfg) {
 	gapless_btn = make_circle_button(row, &icon_gapless_off_quick);
 	lv_obj_add_event_cb(gapless_btn, gapless_clicked_cb, LV_EVENT_CLICKED, NULL);
 	lv_obj_add_event_cb(gapless_btn, gapless_page_cb, LV_EVENT_LONG_PRESSED, NULL);
+
+	car_mode_btn = make_circle_button(row, &icon_now_playing);
+	lv_obj_add_event_cb(car_mode_btn, car_mode_clicked_cb, LV_EVENT_CLICKED, NULL);
 
 	bright_row = lv_obj_create(controls_card);
 	lv_obj_set_size(bright_row, lv_pct(100), bright_h);

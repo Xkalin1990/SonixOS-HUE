@@ -4,13 +4,13 @@ on:
   workflow_dispatch:
     inputs:
       tag:
-        description: "Release tag (e.g. v1.3.2)"
+        description: "Release tag (e.g. v1.3.3)"
         required: true
-        default: "v1.3.2"
+        default: "v1.3.3"
       title:
         description: "Release title"
         required: true
-        default: "SonixOS HUE v1.3.2 (HiBy R1)"
+        default: "SonixOS HUE v1.3.3 (HiBy R1)"
 
 permissions:
   contents: write
@@ -90,6 +90,7 @@ jobs:
           NOTES=$(cat <<'EOF'
           ## SonixOS HUE for HiBy R1
 
+          - **Isolated Car Mode:** Toggle Car Mode on or off directly from the top pull-down Quick Panel (or **More → Car Mode** / **Settings → Appearance → Player style**), featuring oversized transport controls, large paginated Queue & Playlists navigation, and an **AWAKE** Keep-Screen-On toggle.
           - **Live Hue & Saturation theming:** Fine-tune accent colour hue and saturation live in **Settings → Appearance**.
           - **SD-card-only UI font picker:** Browse and select any `.ttf`/`.otf` font directly from your microSD card in **Settings → Appearance → UI font** (placeholder font names removed).
           - **Enlarged slider touch targets:** Bigger tracks, knobs, and hit areas across all menus, Appearance sliders, MSEB, Metronome, Now Playing seek bar, and the Quick Panel pull-down brightness bar.

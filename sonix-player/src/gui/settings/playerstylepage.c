@@ -2,6 +2,7 @@
 
 #include <stdint.h>
 
+#include "src/gui/nowplaying/carmode.h"
 #include "src/gui/nowplaying/player.h"
 #include "src/gui/shell/settingsrow.h"
 #include "src/gui/shell/switcher.h"
@@ -95,8 +96,16 @@ static void queue_pos_cb(lv_event_t *e) {
 	player_show_queue_pos_set(lv_obj_has_state(queue_pos_toggle, LV_STATE_CHECKED));
 }
 
+static void carmode_open_cb(lv_event_t *e) {
+	(void)e;
+	if (switcher_back_drag_active()) return;
+	carmode_open();
+}
+
 void playerstylepage_init(gui_config_t *cfg) {
 	lv_obj_t *container = settingsrow_page(playerstylepage_screen, cfg, "Player style");
+
+	settingsrow_action(container, "Open Car Mode", carmode_open_cb, NULL);
 
 	lv_obj_t *layout_pills;
 	settingsrow_pills(container, "musicsettings_player_layout", &layout_pills);
