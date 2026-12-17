@@ -26,7 +26,9 @@
 #include "src/system/playback/device_state.h"
 #include "src/system/playback/playlist.h"
 
-#define CAR_POLL_MS 500
+// Car Mode does not need twice-per-second background refreshes. One refresh
+// per second keeps progress and status responsive while reducing wake-ups.
+#define CAR_POLL_MS 1000
 #define CAR_ART_SIZE 100
 #define CAR_NAV_PAGE_SIZE 5
 #define CAR_VOL_STEP 5
@@ -1560,3 +1562,4 @@ void carmode_refresh_volume(int percent) {
 		refresh_volume_labels(percent);
 	}
 }
+

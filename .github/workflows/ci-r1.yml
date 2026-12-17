@@ -1,0 +1,65 @@
+name: Validate SonixOS HUE (HiBy R1)
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: r1-ci-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  build-r1:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Install build and packing dependencies
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y build-essential wget curl git texinfo bison flex python3 perl p7zip-full squashfs-tools genisoimage xz-utils bzip2 patch gettext gtk-doc-tools libglib2.0-dev libgmp-dev libmpfr-dev libmpc-dev autoconf automake libtool libtool-bin pkg-config
+
+      - name: Restore MIPS build cache
+        uses: actions/cache@v4
+        with:
+          path: |
+            sonix-player/rockbox-toolchain
+            sonix-player/freetype-target
+            sonix-player/audio-target
+          key: ${{ runner.os }}-mips-toolchain-v1-${{ hashFiles('sonix-player/Makefile', 'sonix-player/rockboxdev/**') }}
+          restore-keys: ${{ runner.os }}-mips-toolchain-v1-
+
+      - name: Build target binaries
+        working-directory: sonix-player
+        run: make target -j"$(nproc)"
+
+      - name: Fetch known-good R1 base firmware
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release download --repo "${{ github.repository }}" --pattern "r1.upt" --output sonix-packer/r1_original.upt || gh release download --repo "Tartarus6/sonix-player" --pattern "r1.upt" --output sonix-packer/r1_original.upt
+
+      - name: Pack and enforce R1 size ceiling
+        working-directory: sonix-packer
+        run: |
+          cp ../sonix-player/sonix_player ./sonix_player
+          cp ../sonix-player/sonix_launch ./sonix_launch
+          ./sonix_firmware_packer.sh
+          size="$(stat -c %s r1.upt)"
+          echo "r1.upt: $size / 46500000 bytes"
+          test "$size" -le 46500000
+          sha256sum r1.upt | tee r1.upt.sha256
+
+      - name: Preserve validated R1 update
+        uses: actions/upload-artifact@v4
+        with:
+          name: sonixos-hue-r1-pr-${{ github.event.pull_request.number || github.run_number }}
+          path: |
+            sonix-packer/r1.upt
+            sonix-packer/r1.upt.sha256
+          if-no-files-found: error
+          retention-days: 14
