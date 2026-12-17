@@ -52,4 +52,14 @@ jobs:
           size="$(stat -c %s r1.upt)"
           echo "r1.upt: $size / 46500000 bytes"
           test "$size" -le 46500000
-          sha256sum r1.upt
+          sha256sum r1.upt | tee r1.upt.sha256
+
+      - name: Preserve validated R1 update
+        uses: actions/upload-artifact@v4
+        with:
+          name: sonixos-hue-r1-pr-${{ github.event.pull_request.number || github.run_number }}
+          path: |
+            sonix-packer/r1.upt
+            sonix-packer/r1.upt.sha256
+          if-no-files-found: error
+          retention-days: 14
