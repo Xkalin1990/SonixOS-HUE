@@ -80,6 +80,18 @@ jobs:
           cp ../sonix-player/sonix_launch ./sonix_launch
           ./sonix_firmware_packer.sh
           ls -lh r1.upt
+          test "$(stat -c %s r1.upt)" -le 46500000
+          sha256sum r1.upt | tee r1.upt.sha256
+
+      - name: Preserve tested R1 update
+        uses: actions/upload-artifact@v4
+        with:
+          name: sonixos-hue-r1-${{ inputs.tag }}
+          path: |
+            sonix-packer/r1.upt
+            sonix-packer/r1.upt.sha256
+          if-no-files-found: error
+          retention-days: 30
 
       - name: Publish GitHub Release
         env:
@@ -104,3 +116,4 @@ jobs:
           else
             gh release create "$TAG" sonix-packer/r1.upt --title "$TITLE" --notes "$NOTES" --latest --repo "${{ github.repository }}"
           fi
+

@@ -78,6 +78,15 @@ MODELS=(
 	"R1|r1_original.upt|r1.upt|HiBy R1"
 )
 
+# The R1 updater can stall instead of reporting a useful error when an image
+# is too large. Keep these limits in decimal bytes so logs and CI output match
+# wc/stat. The rootfs ceiling is 83 x 512 KiB chunks. The complete UPT ceiling
+# leaves a small safety margin below the known updater limit.
+R1_ROOTFS_MAX_BYTES=$((83 * 512 * 1024))
+R1_UPT_MAX_BYTES=46500000
+R1_ROOTFS_WARN_BYTES=43400000
+R1_UPT_WARN_BYTES=46450000
+
 WORK_DIR="$SCRIPT_DIR/temp"
 OTA_DIR="$WORK_DIR/ota_v0"
 SQUASH_DIR="$SCRIPT_DIR/squashfs-root"
@@ -669,6 +678,13 @@ build_one() {
 	ORIGINAL_SUM="$(get_md5 "$ROOTFS_NEW")"
 	SIZE="$(get_size "$ROOTFS_NEW")"
 	say "    rootfs.squashfs: $SIZE bytes, md5 $ORIGINAL_SUM"
+	if [ "$MODEL_DIR" = "R1" ]; then
+		[ "$SIZE" -le "$R1_ROOTFS_MAX_BYTES" ] ||
+			die "R1 rootfs is $SIZE bytes; maximum is $R1_ROOTFS_MAX_BYTES. Refusing to create an update that may stall the player."
+		if [ "$SIZE" -ge "$R1_ROOTFS_WARN_BYTES" ]; then
+			warn "R1 rootfs is close to its limit: $SIZE / $R1_ROOTFS_MAX_BYTES bytes."
+		fi
+	fi
 
 	step "[$MODEL_NAME] updating ota_update.in"
 	if [ -f "$KERNEL_NEW" ]; then
@@ -728,11 +744,21 @@ build_one() {
 	"$ISO_TOOL" -o "$OUTPUT_UPT" -J -r "$WORK_DIR" > /dev/null 2>&1
 
 	[ -f "$OUTPUT_UPT" ] || die "the image was not written."
+	OUTPUT_SIZE="$(get_size "$OUTPUT_UPT")"
+	if [ "$MODEL_DIR" = "R1" ]; then
+		if [ "$OUTPUT_SIZE" -gt "$R1_UPT_MAX_BYTES" ]; then
+			rm -f "$OUTPUT_UPT"
+			die "R1 update is $OUTPUT_SIZE bytes; maximum is $R1_UPT_MAX_BYTES. The oversized file was removed to prevent an updater stall."
+		fi
+		if [ "$OUTPUT_SIZE" -ge "$R1_UPT_WARN_BYTES" ]; then
+			warn "R1 update is close to its limit: $OUTPUT_SIZE / $R1_UPT_MAX_BYTES bytes."
+		fi
+	fi
 
 	cleanup
 
 	say "  $OUTPUT_UPT"
-	say "  $(get_size "$OUTPUT_UPT") bytes, build_version $BUILD_STAMP"
+	say "  $OUTPUT_SIZE bytes, build_version $BUILD_STAMP"
 	say ""
 }
 
@@ -750,3 +776,4 @@ say "${GREEN}#############################${NC}"
 say ""
 say "${GREEN}  Ready to be copied to the SD card.${NC}"
 say ""
+
